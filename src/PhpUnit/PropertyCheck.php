@@ -477,6 +477,14 @@ final class PropertyCheck
     /**
      * Runs the property. The closure's parameter names select the generators.
      *
+     * Only meaningful under PHPUnit, which executes from the command line:
+     * the assertion counter this method feeds
+     * ({@see \PHPUnit\Framework\TestCase::addToAssertionCount()}) exists
+     * exclusively in that runtime, and psalm enforces the same constraint
+     * on callers.
+     *
+     * @psalm-cli-only
+     *
      * @param \Closure(mixed...): void $property
      */
     public function check(\Closure $property): void
