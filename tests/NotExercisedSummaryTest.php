@@ -52,6 +52,7 @@ final class NotExercisedSummaryTest extends TestCase
         $summary->onEvent(new PropertyNotExercised('A::b', 'some-future-reason'));
         $summary->onEvent(new PropertyStarted('A::c', 1, 1));
         $summary->onEvent(new PropertyNotExercised('A::d', PropertyNotExercised::REASON_NO_EXAMPLES));
+        $summary->onEvent(new PropertyNotExercised('A::d', PropertyNotExercised::REASON_NO_EXAMPLES));
         $summary->flush();
         $summary->flush();
         $summary->onEvent(new PropertyNotExercised('A::e', PropertyNotExercised::REASON_NO_EXAMPLES));
@@ -136,6 +137,29 @@ final class NotExercisedSummaryTest extends TestCase
         NotExercisedSummary::of($stderr, static function (\Closure $flush): void {})->flush();
 
         self::assertSame("\n2 properties not exercised: PROPERTY_PHASES excludes random and they have no examples\n", $this->contents($stderr));
+    }
+
+    public function testARealRunEndsWithOneSummaryLineOnStderr(): void
+    {
+        // The shutdown path end to end, in a child PHPUnit process whose stderr
+        // is a pipe: nothing reaches this suite's own stderr.
+        $root = \dirname(__DIR__);
+        $process = proc_open(
+            [\PHP_BINARY, $root . '/vendor/bin/phpunit', '--no-configuration', '--bootstrap', $root . '/vendor/autoload.php', $root . '/tests/Fixture/UnexercisedPropertiesFixture.php'],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $root,
+            ['PROPERTY_PHASES' => 'examples,corpus'] + getenv(),
+        );
+        \assert(\is_resource($process));
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exit = proc_close($process);
+
+        self::assertSame(0, $exit, $stdout . $stderr);
+        self::assertSame("\n2 properties not exercised: PROPERTY_PHASES excludes random and they have no examples\n", $stderr);
     }
 
     public function testPhasesPinnedWithoutRandomOnAPropertyWithoutExamplesAreRefused(): void

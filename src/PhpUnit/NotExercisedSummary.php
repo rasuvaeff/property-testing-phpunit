@@ -16,16 +16,18 @@ use Rasuvaeff\PropertyTesting\PropertyListener;
  *
  * PHPUnit offers no end-of-run hook without an extension in the consumer's
  * `phpunit.xml`, so the tally is kept per output stream and flushed by a
- * shutdown function registered the first time that stream is used.
+ * shutdown function registered the first time that stream is used: one line
+ * per PHP process (a process-isolated test prints its own).
  *
  * @internal
  */
 final class NotExercisedSummary implements PropertyListener
 {
-    /** @var array<int, array{resource, self}> */
+    /** @var array<int, self> */
     private static array $byStream = [];
 
-    private int $count = 0;
+    /** @var array<string, string> The ids counted so far, keyed by themselves: a repeated property counts once. */
+    private array $propertyIds = [];
 
     /**
      * @param \Closure(non-empty-string): void $sink Receives the summary line.
@@ -35,19 +37,20 @@ final class NotExercisedSummary implements PropertyListener
     ) {}
 
     /**
-     * The tally of `$stream`; created the first time the stream is seen (or
-     * after it was closed), with its flush handed to `$atExit`.
+     * The tally of `$stream`; created the first time the stream is seen, with
+     * its flush handed to `$atExit`.
      *
      * @param resource $stream Where the line goes.
      * @param \Closure(\Closure(): void): void $atExit Schedules the flush for the end of the run.
      */
     public static function of($stream, \Closure $atExit): self
     {
+        // Resource ids are never reused within a process, and production code
+        // only ever writes to STDERR (output() exists for this package's tests).
         $id = get_resource_id($stream);
-        $known = self::$byStream[$id] ?? null;
 
-        if ($known !== null && $known[0] === $stream) {
-            return $known[1];
+        if (isset(self::$byStream[$id])) {
+            return self::$byStream[$id];
         }
 
         $summary = new self(static function (string $line) use ($stream): void {
@@ -56,7 +59,7 @@ final class NotExercisedSummary implements PropertyListener
             }
         });
         $atExit($summary->flush(...));
-        self::$byStream[$id] = [$stream, $summary];
+        self::$byStream[$id] = $summary;
 
         return $summary;
     }
@@ -79,7 +82,7 @@ final class NotExercisedSummary implements PropertyListener
     public function onEvent(PropertyEvent $event): void
     {
         if ($event instanceof PropertyNotExercised && $event->reason === PropertyNotExercised::REASON_NO_EXAMPLES) {
-            ++$this->count;
+            $this->propertyIds[$event->propertyId] = $event->propertyId;
         }
     }
 
@@ -88,8 +91,8 @@ final class NotExercisedSummary implements PropertyListener
      */
     public function flush(): void
     {
-        $line = self::line($this->count);
-        $this->count = 0;
+        $line = self::line(\count($this->propertyIds));
+        $this->propertyIds = [];
 
         if ($line !== null) {
             ($this->sink)($line);
