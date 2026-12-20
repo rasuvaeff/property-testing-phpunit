@@ -1034,7 +1034,7 @@ final class PropertyCheckTest extends TestCase
      * warning on stderr now, without PROPERTY_VERBOSE, and the verdict is
      * untouched. A filesystem corpus is only written when a property falsifies
      * (a missing document reads as an empty corpus), so that is where an
-     * unusable directory shows; an unreachable Redis already fails the read.
+     * unusable directory (here: one whose parent is a file) shows; an unreachable Redis already fails the read.
      */
     #[DataProvider('unreachableCorpusProvider')]
     public function testWarnsOnceWhenTheCorpusIsUnavailable(string $kind, string $operation, bool $falsify): void
@@ -1042,7 +1042,7 @@ final class PropertyCheckTest extends TestCase
         $file = tempnam(sys_get_temp_dir(), 'prop-db-file-');
         \assert(\is_string($file));
         $restore = Env::set('PROPERTY_DB', match ($kind) {
-            'uncreatable directory' => '/proc/prop-db-' . bin2hex(random_bytes(6)),
+            'uncreatable directory' => $file . '/corpus',
             'regular file' => $file,
             default => 'redis://127.0.0.1:1',
         });
