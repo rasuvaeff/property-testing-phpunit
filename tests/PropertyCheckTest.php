@@ -547,13 +547,24 @@ final class PropertyCheckTest extends TestCase
         // Examples and corpus only: the property below would be falsified by
         // the very first random draw (the generator never yields -1), and
         // passes because that phase is not in the list; only the example runs.
-        $this->forAll(['value' => Gen::intBetween(0, 10_000)])
-            ->runs(100)
-            ->examples([[-1]])
-            ->phases([Phase::Examples, Phase::Corpus])
-            ->check(static function (int $value): void {
-                self::assertSame(-1, $value);
-            });
+        // An empty corpus of its own keeps a stray PROPERTY_DB from replaying.
+        $restore = Env::set('PROPERTY_DB', sys_get_temp_dir() . '/prop-db-' . bin2hex(random_bytes(6)));
+        $calls = 0;
+
+        try {
+            $this->forAll(['value' => Gen::intBetween(0, 10_000)])
+                ->runs(100)
+                ->examples([[-1]])
+                ->phases([Phase::Examples, Phase::Corpus])
+                ->check(static function (int $value) use (&$calls): void {
+                    ++$calls;
+                    self::assertSame(-1, $value);
+                });
+        } finally {
+            $restore();
+        }
+
+        self::assertSame(1, $calls);
     }
 
     public function testDerandomizeMakesAnUnseededPropertyRepeatItself(): void
