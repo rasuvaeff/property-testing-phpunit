@@ -334,6 +334,9 @@ final class EnvironmentParityTest extends TestCase
 
         $this->forAll(['value' => Gen::intBetween(0, 10_000)])
             ->runs(100)
+            // Captured: the run-end summary of unexercised properties must
+            // not reach the real stderr of this suite.
+            ->output($this->memoryStream(), $this->memoryStream())
             ->check(static function (int $value): void {
                 self::assertLessThan(100, $value);
             });
@@ -360,6 +363,9 @@ final class EnvironmentParityTest extends TestCase
 
         $this->forAll(['value' => Gen::intBetween(0, 10_000)])
             ->runs(100)
+            // Captured: the run-end summary of unexercised properties must
+            // not reach the real stderr of this suite.
+            ->output($this->memoryStream(), $this->memoryStream())
             ->phases([Phase::Examples, Phase::Corpus, Phase::Random, Phase::Shrink])
             ->check(static function (int $value): void {
                 self::assertLessThan(100, $value);
@@ -373,6 +379,9 @@ final class EnvironmentParityTest extends TestCase
 
         $this->forAll(['value' => Gen::intBetween(0, 10_000)])
             ->runs(100)
+            // Captured: the run-end summary of unexercised properties must
+            // not reach the real stderr of this suite.
+            ->output($this->memoryStream(), $this->memoryStream())
             ->check(static function (int $value): void {
                 self::assertLessThan(100, $value);
             });
@@ -930,5 +939,16 @@ final class EnvironmentParityTest extends TestCase
         $check->check(static function (int $value): void {
             self::assertLessThan(100, $value);
         });
+    }
+
+    /**
+     * @return resource
+     */
+    private function memoryStream()
+    {
+        $stream = fopen('php://memory', 'r+');
+        \assert(\is_resource($stream));
+
+        return $stream;
     }
 }

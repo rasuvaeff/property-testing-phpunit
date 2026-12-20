@@ -557,6 +557,12 @@ final class PropertyCheck
             $this->diagnose($this->stderr, $line->text);
         });
 
+        // Properties PROPERTY_PHASES left with nothing to check are summed up
+        // in one stderr line when the run ends, not one per property.
+        $listeners[] = NotExercisedSummary::of($this->stderr, static function (\Closure $flush): void {
+            register_shutdown_function($flush);
+        });
+
         if ($environment->verbose) {
             $listeners[] = new VerboseListener($this->stdout);
         }
