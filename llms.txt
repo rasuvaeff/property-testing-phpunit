@@ -173,6 +173,8 @@ final class SortPropertyTest extends TestCase
 | `PROPERTY_EXHAUSTIVE` | flag (same words as `PROPERTY_DERANDOMIZE`) | Exhaustive mode for the suite; OVERRIDES `exhaustive()` |
 | `PROPERTY_SEARCH_RUNS` | non-negative integer (`0` = off) | Search budget for the suite; OVERRIDES `searchRuns()`; malformed throws |
 
+Corpus diagnostics (always on, stderr; core `Runner\DiagnosticListener`): an unusable corpus never fails the property but prints one line per failed operation, `Property "<name>" corpus unavailable (<recall|remember|prune|…>): <reason>` (a directory corpus is only written on falsification, so a broken directory shows then); a corpus seed replay that gives up / runs out of budget keeps the entry and prints `Property "<name>" replay inconclusive for corpus seed <N> (<Outcome>); the entry is kept`.
+
 ### Classification output
 
 `Classify::label()`/`when()`/`cover()` in the body work as in every adapter; a

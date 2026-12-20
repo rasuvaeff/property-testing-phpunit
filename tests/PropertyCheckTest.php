@@ -33,6 +33,7 @@ use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\RecordingListener;
 use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\Saver;
 use Rasuvaeff\PropertyTesting\PhpUnit\VerboseListener;
 use Rasuvaeff\PropertyTesting\PropertyViolationException;
+use Rasuvaeff\PropertyTesting\Runner\FilesystemCorpus;
 use Rasuvaeff\PropertyTesting\Runner\Phase;
 use Rasuvaeff\PropertyTesting\Runner\ShrinkMode;
 use Rasuvaeff\PropertyTesting\Target;
@@ -1026,6 +1027,107 @@ final class PropertyCheckTest extends TestCase
         self::assertSame("\n" . 'Property "testExhaustiveWalksTheWholeDomainAndSaysSo" enumerated its whole domain of 6 input(s)' . "\n", (string) stream_get_contents($stdout));
         rewind($stderr);
         self::assertSame('', (string) stream_get_contents($stderr));
+    }
+
+    /**
+     * A corpus that cannot be reached used to be swallowed whole. It is a
+     * warning on stderr now, without PROPERTY_VERBOSE, and the verdict is
+     * untouched. A filesystem corpus is only written when a property falsifies
+     * (a missing document reads as an empty corpus), so that is where an
+     * unusable directory shows; an unreachable Redis already fails the read.
+     */
+    #[DataProvider('unreachableCorpusProvider')]
+    public function testWarnsOnceWhenTheCorpusIsUnavailable(string $kind, string $operation, bool $falsify): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'prop-db-file-');
+        \assert(\is_string($file));
+        $restore = Env::set('PROPERTY_DB', match ($kind) {
+            'uncreatable directory' => '/proc/prop-db-' . bin2hex(random_bytes(6)),
+            'regular file' => $file,
+            default => 'redis://127.0.0.1:1',
+        });
+        $stdout = fopen('php://memory', 'r+');
+        $stderr = fopen('php://memory', 'r+');
+        \assert(\is_resource($stdout) && \is_resource($stderr));
+        $failed = false;
+
+        try {
+            $this->forAll(['n' => Gen::intBetween(0, 9)])
+                ->id('corpus-warning')
+                ->runs(3)
+                ->output($stdout, $stderr)
+                ->check(static function (int $n) use ($falsify): void {
+                    self::assertFalse($falsify);
+                });
+        } catch (AssertionFailedError $failure) {
+            $failed = true;
+            self::assertInstanceOf(PropertyViolationException::class, $failure->getPrevious());
+        } finally {
+            $restore();
+            @unlink($file);
+        }
+
+        self::assertSame($falsify, $failed);
+        rewind($stderr);
+        $lines = array_values(array_filter(explode("\n", (string) stream_get_contents($stderr))));
+        self::assertCount(1, $lines);
+        self::assertStringStartsWith(sprintf('Property "corpus-warning" corpus unavailable (%s): ', $operation), $lines[0]);
+        rewind($stdout);
+        self::assertSame('', (string) stream_get_contents($stdout));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function unreachableCorpusProvider(): iterable
+    {
+        yield 'uncreatable directory' => ['uncreatable directory', 'remember', true];
+        yield 'regular file' => ['regular file', 'remember', true];
+        yield 'refused redis' => ['refused redis', 'recall', false];
+    }
+
+    public function testWarnsWhenARecordedSeedReplaysInconclusively(): void
+    {
+        $dir = sys_get_temp_dir() . '/prop-db-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $id = 'inconclusive-replay';
+        file_put_contents($dir . '/' . sha1($id) . '.json', json_encode([
+            'format' => FilesystemCorpus::FORMAT_VERSION,
+            'property' => $id,
+            'entries' => [['kind' => 'seed', 'seed' => 999, 'epoch' => FilesystemCorpus::SEQUENCE_EPOCH]],
+        ], JSON_THROW_ON_ERROR));
+        $restore = Env::set('PROPERTY_DB', $dir);
+        $stdout = fopen('php://memory', 'r+');
+        $stderr = fopen('php://memory', 'r+');
+        \assert(\is_resource($stdout) && \is_resource($stderr));
+        $replays = 0;
+
+        try {
+            // The replay of seed 999 discards every input and gives up; the
+            // random phase that follows checks normally and passes.
+            $this->forAll(['n' => Gen::intBetween(0, 9)])
+                ->id($id)
+                ->runs(3)
+                ->maxDiscards(2)
+                ->output($stdout, $stderr)
+                ->check(static function (int $n) use (&$replays): void {
+                    if (++$replays <= 3) {
+                        Assume::that(condition: false);
+                    }
+
+                    self::assertGreaterThanOrEqual(0, $n);
+                });
+        } finally {
+            $restore();
+            array_map(static fn(string $f): bool => unlink($dir . '/' . $f), array_diff(scandir($dir) ?: [], ['.', '..']));
+            rmdir($dir);
+        }
+
+        rewind($stderr);
+        self::assertStringContainsString(
+            "\n" . 'Property "inconclusive-replay" replay inconclusive for corpus seed 999 (GaveUp); the entry is kept' . "\n",
+            (string) stream_get_contents($stderr),
+        );
     }
 
     public function testExhaustiveThatDeclinesWarnsWhy(): void
