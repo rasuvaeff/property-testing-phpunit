@@ -28,7 +28,9 @@ use Rasuvaeff\PropertyTesting\PhpUnit\PropertyCheck;
 use Rasuvaeff\PropertyTesting\PhpUnit\PropertyTesting;
 use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\Env;
 use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\FakeClock;
+use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\MockFactory;
 use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\RecordingListener;
+use Rasuvaeff\PropertyTesting\PhpUnit\Tests\Support\Saver;
 use Rasuvaeff\PropertyTesting\PhpUnit\VerboseListener;
 use Rasuvaeff\PropertyTesting\PropertyViolationException;
 use Rasuvaeff\PropertyTesting\Runner\Phase;
@@ -151,6 +153,36 @@ final class PropertyCheckTest extends TestCase
             self::assertInstanceOf(PropertyViolationException::class, $failure->getPrevious());
             self::assertStringContainsString('seed=42', $failure->getMessage());
             self::assertStringContainsString('Shrunk:   value=100', $failure->getMessage());
+        }
+    }
+
+    /**
+     * The trap README warns about (#87): a mock with `expects()` created
+     * before `check()` is shared by every run, so the second run breaks the
+     * expectation and the property reports it as a counterexample. Pinned so
+     * the documented message stays true.
+     */
+    public function testAMockCreatedOutsideCheckReportsItsExpectationAsACounterexample(): void
+    {
+        $saver = (new MockFactory('mockFactory'))->mockOf(Saver::class);
+        $saver->expects(self::once())->method('save');
+
+        try {
+            $this->forAll(['x' => Gen::intBetween(1, 100)])
+                ->runs(50)
+                ->seed(1)
+                ->check(static function (int $x) use ($saver): void {
+                    $saver->save($x);
+                    self::assertGreaterThan(0, $x);
+                });
+
+            self::fail('The property should have been falsified');
+        } catch (AssertionFailedError $failure) {
+            $violation = $failure->getPrevious();
+            self::assertInstanceOf(PropertyViolationException::class, $violation);
+            self::assertInstanceOf(ExpectationFailedException::class, $violation->getCounterExample()->failure);
+            self::assertStringContainsString('falsified after 1 successful run', $failure->getMessage());
+            self::assertStringContainsString('was not expected to be called more than once', $failure->getMessage());
         }
     }
 

@@ -31,7 +31,7 @@ shrink до минимального контрпримера, который р
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.0`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.5`
 
 PHPUnit 13 требует PHP 8.4.1 или новее. На PHP 8.3 Composer выбирает
 совместимый релиз PHPUnit 11 или 12.
@@ -123,8 +123,11 @@ Property falsified after 12 successful run(s); seed=7382910
 сообщении: `runs(0)` бросает
 `Property "testSortIsIdempotent": runs must be greater than or equal to 1`
 (так же `maxShrinks`/`maxDiscards`/`flakyReplays`/`searchRuns`/`failOn` ниже `0` и
-`timeoutMs`/`budgetMs`/`shrinkBudgetMs`/`exhaustiveBudget` ниже `1`). `path()` без `seed()` — в любом порядке — или
-`PROPERTY_PATH` без seed так же отвергает `check()`. Карту `forAll()`
+`timeoutMs`/`budgetMs`/`shrinkBudgetMs`/`exhaustiveBudget` ниже `1`). `path()` или
+`PROPERTY_PATH` без `seed()` и без `PROPERTY_SEED` — в любом порядке — так же
+отвергает `check()`; `path()` вместе с `PROPERTY_SEED` принимается. Здесь
+отличие от Testo-адаптера: там `path` в атрибуте без `seed` в атрибуте
+отвергается, даже если задан `PROPERTY_SEED`. Карту `forAll()`
 `check()` тоже проверяет до запуска движка: значение, не являющееся
 `ArbitraryInterface`, даёт
 `Property "…": forAll() expects array<string, ArbitraryInterface>, got int for key "x"`,
@@ -315,6 +318,14 @@ $this->forAll(['width' => Gen::intBetween(1, 5000), 'minWidth' => Gen::intBetwee
   последнего прогона. Невыполненный `once()` поэтому роняет свойство целиком:
   он не привязывается к входу и не усаживается. Дабл, который должен
   проверяться на каждый вход, нужно создавать и верифицировать внутри тела.
+- **Мок с `expects()` создавайте внутри замыкания `check()`.** Мок, созданный
+  до `check()`, общий для всех прогонов, поэтому превышение счётчика
+  (`expects($this->once())`) срабатывает на втором прогоне — и движок выдаёт
+  это за контрпример: `Property … falsified after 1 successful run(s)` с
+  усаженным входом и `Failure: Saver::save(1): void was not expected to be
+  called more than once, actually called N times.` (N включает и
+  усадочные попытки). Вход ни при чём; перенесите мок в замыкание, чтобы
+  каждый прогон получал свой.
 - **Покрытие учитывает попытки усадки.** Все прогоны — случайная фаза,
   воспроизведение корпуса и каждая усадочная попытка — выполняются внутри
   одного тестового метода, поэтому в покрытие теста попадают строки,
@@ -331,7 +342,7 @@ $this->forAll(['width' => Gen::intBetween(1, 5000), 'minWidth' => Gen::intBetwee
 
 ### Переменные окружения
 
-Побайтовый паритет с Testo-адаптером — один контракт на все адаптеры:
+Те же переменные, разобранные тем же кодом движка, что и в Testo-адаптере, — один контракт на все адаптеры, с одним отличием: здесь `PROPERTY_SEED` закрывает seed, нужный явному `path()`, а Testo-адаптер отвергает `path` в атрибуте без `seed` в атрибуте:
 
 | Переменная | Эффект |
 |---|---|

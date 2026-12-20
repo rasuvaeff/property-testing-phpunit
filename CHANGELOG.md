@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.4 — 2026-12-20
+
+- **Docs:** README (EN/RU) and `llms.txt` warn that a mock with `expects()`
+  must be created inside the `check()` closure — one created before it is
+  shared by every run, and the second run's exceeded expectation is reported
+  as a fake counterexample. A test pins that message. Fixes #87.
+- **Docs:** Requirements name core `^1.5`, matching `composer.json`; the
+  environment section states the one difference with the Testo adapter
+  (`path()` accepts `PROPERTY_SEED`) instead of claiming byte-for-byte parity.
+
 ## 1.2.3 — 2026-11-27
 
 - **Fixed:** `PROPERTY_DB_PASSWORD` is read and passed to core's
