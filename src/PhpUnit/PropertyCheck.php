@@ -13,7 +13,9 @@ use Rasuvaeff\PropertyTesting\PropertyListener;
 use Rasuvaeff\PropertyTesting\Runner\Clock;
 use Rasuvaeff\PropertyTesting\Runner\Corpus;
 use Rasuvaeff\PropertyTesting\Runner\DiagnosticLevel;
+use Rasuvaeff\PropertyTesting\Runner\DiagnosticLine;
 use Rasuvaeff\PropertyTesting\Runner\DiagnosticLines;
+use Rasuvaeff\PropertyTesting\Runner\DiagnosticListener;
 use Rasuvaeff\PropertyTesting\Runner\EdgeCases;
 use Rasuvaeff\PropertyTesting\Runner\Environment;
 use Rasuvaeff\PropertyTesting\Runner\FailOnTrialExecutor;
@@ -548,6 +550,12 @@ final class PropertyCheck
         }
 
         $listeners = $this->listeners;
+        // Always on, unlike the trace: a corpus that cannot be read or written
+        // (or a recorded seed that replays inconclusively) is a warning on
+        // stderr, next to the excessive-discard one, instead of passing silently.
+        $listeners[] = new DiagnosticListener(function (DiagnosticLine $line): void {
+            $this->diagnose($this->stderr, $line->text);
+        });
 
         if ($environment->verbose) {
             $listeners[] = new VerboseListener($this->stdout);

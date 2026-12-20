@@ -31,7 +31,7 @@ shrink до минимального контрпримера, который р
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.5`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.9`
 
 PHPUnit 13 требует PHP 8.4.1 или новее. На PHP 8.3 Composer выбирает
 совместимый релиз PHPUnit 11 или 12.
@@ -380,6 +380,16 @@ TLS. Форма до 0.6 с префиксом в пути (`redis://host/suite-
 схемой — опечатка `rediss://`, другой бэкенд — тоже ошибка, а не каталог с
 именем схемы. Учётные данные в DSN (`redis://user:pass@host`) отклоняются, а не
 молча отбрасываются; пароль Redis AUTH передаётся в `PROPERTY_DB_PASSWORD`.
+
+Корпус, которым нельзя воспользоваться, — каталог, который не создаётся или не
+пишется, путь к обычному файлу, недоступный Redis, — не валит свойство, но и
+больше не молчит: на каждую неудачную операцию печатается одно предупреждение
+в stderr, без `PROPERTY_VERBOSE`, например
+`Property "check" corpus unavailable (remember): …`. Каталог пишется только при
+фальсификации, поэтому сломанный каталог виден именно тогда. Записанный seed,
+чей повтор не воспроизвёл падение и не прошёл (gave up, кончился бюджет),
+остаётся в корпусе и печатает
+`Property "check" replay inconclusive for corpus seed N (GaveUp); the entry is kept`.
 
 Формат корпуса — ровно тот, что писал `rasuvaeff/property-testing` 2.8:
 корпус, записанный под Testo (или под 2.x), реплеится здесь, и наоборот. При

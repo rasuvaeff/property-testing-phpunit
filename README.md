@@ -31,7 +31,7 @@ read — inside an ordinary PHPUnit `TestCase`.
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.5`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.9`
 
 PHPUnit 13 requires PHP 8.4.1 or newer. On PHP 8.3, Composer resolves a
 compatible PHPUnit 11 or 12 release.
@@ -382,6 +382,16 @@ any other scheme — a `rediss://` typo, another backend — is likewise an erro
 never a directory named after the scheme. Credentials in the DSN
 (`redis://user:pass@host`) are rejected rather than silently dropped; pass the
 Redis AUTH password in `PROPERTY_DB_PASSWORD`.
+
+A corpus that cannot be used — a directory that cannot be created or written,
+a path that is a regular file, an unreachable Redis — does not fail the property
+and is no longer silent either: one warning per failed operation is printed
+on stderr, without `PROPERTY_VERBOSE`, e.g.
+`Property "check" corpus unavailable (remember): …`. A directory is only written
+when a property falsifies, so that is when a broken one shows. A recorded seed
+whose replay neither reproduces the failure nor passes (gave up, ran out of
+budget) keeps its entry and prints
+`Property "check" replay inconclusive for corpus seed N (GaveUp); the entry is kept`.
 
 The corpus format is exactly the one `rasuvaeff/property-testing` 2.8 wrote —
 a corpus recorded under Testo (or under 2.x) replays here and vice versa. On
