@@ -70,8 +70,10 @@ Requires PHP 8.3–8.6, `phpunit/phpunit` `^11.5.50 || ^12.5.8 || ^13.0`
   expected to be called more than once`). Create such mocks inside the closure.
 - `path()` needs `seed()` or `PROPERTY_SEED` (Testo refuses an attribute
   `path` without an attribute `seed` even with `PROPERTY_SEED`).
-- Environment contract and corpus format are identical to the Testo adapter
-  and to frozen `rasuvaeff/property-testing` 2.8 — corpora interoperate.
+- Environment variables and corpus format are the Testo adapter's and frozen
+  `rasuvaeff/property-testing` 2.8's — corpora interoperate. One difference:
+  `PROPERTY_SEED` satisfies the seed an explicit `path()` needs here, while
+  Testo refuses an attribute `path` without an attribute `seed`.
 - Generators, `Shrinkable`, `Assume`, `Classify`, `Gen::draw()`, state-machine
   testing: see `rasuvaeff/property-testing-core` llms.txt — all of it works
   inside `check()` closures unchanged.
