@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-20
+
+- **Added:** properties that `PROPERTY_PHASES` leaves with nothing to check
+  (random excluded, no examples) are counted from core's
+  `PropertyNotExercised` event, and the run ends with one warning on stderr:
+  `N properties not exercised: PROPERTY_PHASES excludes random and they have
+  no examples` (#92). PHPUnit has no run-end hook without a `phpunit.xml`
+  extension, so the line is printed by a shutdown function, once per output
+  stream.
+- **Changed:** requires `rasuvaeff/property-testing-core` `^1.10`. `phases()`
+  without `Phase::Random` on a property with no examples is refused by core
+  with `InvalidArgumentException`.
+
 ## 1.3.1 — 2026-12-20
 
 - **Tests:** the suite passes against `property-testing-core` 1.9 and 1.10

@@ -5,7 +5,7 @@ Guidance for AI agents working on this package. Read before changing code.
 ## What this is
 
 The PHPUnit adapter of the property-testing family — a thin layer over
-`rasuvaeff/property-testing-core`. It ships four types:
+`rasuvaeff/property-testing-core`. It ships five types:
 
 - `Rasuvaeff\PropertyTesting\PhpUnit\PropertyTesting` — the trait a `TestCase`
   mixes in; `final protected forAll(array $generators): PropertyCheck` is the
@@ -27,7 +27,13 @@ The PHPUnit adapter of the property-testing family — a thin layer over
   class into a pass and a silent return into the failure "Expected \<class\>
   to be thrown, but it was not"; skips and discards keep their own meaning;
 - `Rasuvaeff\PropertyTesting\PhpUnit\VerboseListener` — `PROPERTY_VERBOSE`
-  output as an exception-hardened engine listener (`@internal`).
+  output as an exception-hardened engine listener (`@internal`);
+- `Rasuvaeff\PropertyTesting\PhpUnit\NotExercisedSummary` (`@internal`) —
+  counts core's `PropertyNotExercised` per output stream and prints one line
+  from a shutdown function registered once per stream (PHPUnit has no run-end
+  hook without a consumer extension). This package's own tests that set
+  `PROPERTY_PHASES` must pass memory streams via `output()`: a summary on the
+  real stderr at exit breaks Infection.
 
 Everything algorithmic — generators, shrinking, the runner, the corpus, the
 state machine, events — lives in `rasuvaeff/property-testing-core`. Engine
