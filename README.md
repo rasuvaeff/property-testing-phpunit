@@ -31,7 +31,7 @@ read — inside an ordinary PHPUnit `TestCase`.
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.0`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.5`
 
 PHPUnit 13 requires PHP 8.4.1 or newer. On PHP 8.3, Composer resolves a
 compatible PHPUnit 11 or 12 release.
@@ -124,9 +124,11 @@ the message: `runs(0)` throws
 `Property "testSortIsIdempotent": runs must be greater than or equal to 1`
 (the same for `maxShrinks`/`maxDiscards`/`flakyReplays`/`searchRuns`/`failOn` below
 `0` and for `timeoutMs`/`budgetMs`/`shrinkBudgetMs`/`exhaustiveBudget` below
-`1`). A `path()` without a
-`seed()` — in either order — or a `PROPERTY_PATH` without a seed is refused by
-`check()` the same way. The `forAll()` map is checked by `check()` too, before
+`1`). A `path()` or a `PROPERTY_PATH` with neither `seed()` nor
+`PROPERTY_SEED` — in either order — is refused by `check()` the same way;
+`path()` with a `PROPERTY_SEED` is accepted. This differs from the Testo
+adapter, which refuses an attribute `path` without an attribute `seed` even
+when `PROPERTY_SEED` is set. The `forAll()` map is checked by `check()` too, before
 the engine runs: a value that is not an `ArbitraryInterface` throws
 `Property "…": forAll() expects array<string, ArbitraryInterface>, got int for key "x"`,
 and a key that is not a parameter of the closure throws
@@ -317,6 +319,14 @@ would otherwise falsify every run without a word of explanation.
   the last run. An unmet `once()` therefore fails the property as a whole:
   it is not attributed to an input and it is not shrunk. A double that must
   be checked per input has to be created and verified inside the body.
+- **Create a mock with `expects()` inside the `check()` closure.** A mock
+  created before `check()` is shared by every run, so an exceeded count
+  (`expects($this->once())`) breaks on the second run — and the engine
+  reports it as a counterexample: `Property … falsified after 1 successful
+  run(s)` with a shrunk input and `Failure: Saver::save(1): void was not
+  expected to be called more than once, actually called N times.` (N counts
+  the shrink trials too). That input is innocent; move the mock into the
+  closure so each run gets a fresh one.
 - **Code coverage counts shrinking attempts.** Every run — random phase,
   corpus replay and each shrink trial — executes inside the one test method,
   so per-test coverage includes lines reached only while shrinking.
@@ -332,7 +342,7 @@ would otherwise falsify every run without a word of explanation.
 
 ### Environment overrides
 
-Byte-for-byte parity with the Testo adapter — one contract across adapters:
+The same variables, parsed by the same engine code as in the Testo adapter — one contract across adapters, with one difference: `PROPERTY_SEED` satisfies the seed an explicit `path()` needs here, while the Testo adapter refuses an attribute `path` without an attribute `seed`:
 
 | Variable | Effect |
 |---|---|

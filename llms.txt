@@ -11,7 +11,7 @@ composer require --dev rasuvaeff/property-testing-phpunit
 
 Requires PHP 8.3–8.6, `phpunit/phpunit` `^11.5.50 || ^12.5.8 || ^13.0`
 (PHPUnit 13 requires PHP 8.4.1+; PHP 8.3 resolves PHPUnit 11 or 12),
-`rasuvaeff/property-testing-core` `^1.0`.
+`rasuvaeff/property-testing-core` `^1.5`.
 
 ## Rules
 
@@ -64,6 +64,12 @@ Requires PHP 8.3–8.6, `phpunit/phpunit` `^11.5.50 || ^12.5.8 || ^13.0`
   includes lines reached only while shrinking. Per-input fixtures and doubles
   belong inside the body. The Testo adapter runs each trial through the
   framework's interceptor pipeline, so there lifecycle hooks DO run per run.
+- A mock with `expects()` created BEFORE `check()` is shared by every run: an
+  exceeded `once()` breaks on the second run and is reported as a fake
+  counterexample ("falsified after 1 successful run(s)", `Failure: … was not
+  expected to be called more than once`). Create such mocks inside the closure.
+- `path()` needs `seed()` or `PROPERTY_SEED` (Testo refuses an attribute
+  `path` without an attribute `seed` even with `PROPERTY_SEED`).
 - Environment contract and corpus format are identical to the Testo adapter
   and to frozen `rasuvaeff/property-testing` 2.8 — corpora interoperate.
 - Generators, `Shrinkable`, `Assume`, `Classify`, `Gen::draw()`, state-machine
