@@ -636,13 +636,13 @@ final class PropertyCheck
      *
      * @param list<string> $parameterNames
      *
-     * @return array<string, ArbitraryInterface>
+     * @return array<string, ArbitraryInterface<*>>
      */
     private function resolveGenerators(\ReflectionFunction $property, array $parameterNames): array
     {
         $parameters = array_flip($parameterNames);
 
-        /** @var array<string, ArbitraryInterface> $generators */
+        /** @var array<string, ArbitraryInterface<*>> $generators */
         $generators = [];
 
         foreach ($this->generators as $name => $generator) {

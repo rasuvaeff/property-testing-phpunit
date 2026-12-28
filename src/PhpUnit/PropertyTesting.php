@@ -30,7 +30,7 @@ trait PropertyTesting
      * property with {@see PropertyCheck::id()}, because PHP has no stable name for
      * a closure (see {@see \Rasuvaeff\PropertyTesting\PropertyId}).
      *
-     * @param array<string, ArbitraryInterface> $generators One generator per
+     * @param array<string, ArbitraryInterface<*> $generators One generator per
      *   property-body parameter, keyed by parameter name. May be omitted (or
      *   partial) when the chain continues with {@see PropertyCheck::auto()} —
      *   uncovered parameters are then derived from the closure's signature.

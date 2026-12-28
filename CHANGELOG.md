@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Psalm 7.46+ (`MissingTypeArguments` on declarations): the generator maps in
+  `PropertyTesting::forAll()` and `PropertyCheck::resolveGenerators()` are typed
+  `array<string, ArbitraryInterface<*>>`. `*` is deliberate — `ArbitraryInterface`'s
+  `TValue` is invariant and every generator has a precise one (`Gen::int()` is
+  `ArbitraryInterface<int>`), so `<mixed>` would reject every `forAll()` call a
+  consumer writes. Docblock only, no runtime change. Because `*` as a type
+  argument was introduced in Psalm 7.46.0, the dev dependency floor is now
+  `vimeo/psalm: ^7.46` (was `^7.0`).
+
 ## 1.4.0 — 2026-12-20
 
 - **Added:** properties that `PROPERTY_PHASES` leaves with nothing to check
