@@ -10,6 +10,9 @@
   consumer writes. Docblock only, no runtime change. Because `*` as a type
   argument was introduced in Psalm 7.46.0, the dev dependency floor is now
   `vimeo/psalm: ^7.46` (was `^7.0`).
+- **Docs:** the README starts with a property that fails: install, run, read the
+  output, replay by seed, fix. New guide: [migrating from
+  Eris](docs/migrating-from-eris.md). Both are executed by the test suite.
 
 ## 1.4.0 — 2026-12-20
 

@@ -31,7 +31,7 @@ read — inside an ordinary PHPUnit `TestCase`.
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.9`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.10`
 
 PHPUnit 13 requires PHP 8.4.1 or newer. On PHP 8.3, Composer resolves a
 compatible PHPUnit 11 or 12 release.
@@ -42,52 +42,104 @@ compatible PHPUnit 11 or 12 release.
 composer require --dev rasuvaeff/property-testing-phpunit
 ```
 
-No configuration is needed: mix the trait into a `TestCase` and call `forAll()`
-from a test method.
+No configuration is needed, not even a `phpunit.xml`.
 
-## Usage
+## Your first property
 
-Map each property-body parameter to a generator, configure the run with the
-fluent chain, and hand the property to `check()`. The engine generates random
-arguments, runs the closure the configured number of times, and on the first
-failure shrinks the counterexample to a minimal one:
+`excerpt()` cuts a text to a limit and marks the cut with `...`. A test with a
+sentence and a limit of 20 passes. State the rule instead of an example — the
+result fits the limit, for any text and any limit — and save this as
+`tests/ExcerptTest.php`:
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 use PHPUnit\Framework\TestCase;
 use Rasuvaeff\PropertyTesting\Gen;
 use Rasuvaeff\PropertyTesting\PhpUnit\PropertyTesting;
 
-final class SortPropertyTest extends TestCase
+function excerpt(string $text, int $limit): string
+{
+    return strlen($text) <= $limit ? $text : substr($text, 0, $limit - 3) . '...';
+}
+
+final class ExcerptTest extends TestCase
 {
     use PropertyTesting;
 
-    public function testSortIsIdempotent(): void
+    public function testExcerptFitsTheLimit(): void
     {
-        $this->forAll(['values' => Gen::arrayOf(Gen::int())])
-            ->runs(300)
-            ->check(static function (array $values): void {
-                sort($values);
-                $once = $values;
-                sort($values);
-
-                self::assertSame($once, $values);
-            });
+        $this->forAll([
+            'text' => Gen::stringAscii(),
+            'limit' => Gen::intBetween(1, 80),
+        ])->check(static function (string $text, int $limit): void {
+            self::assertLessThanOrEqual($limit, strlen(excerpt($text, $limit)));
+        });
     }
 }
 ```
 
+`forAll()` maps each parameter of the closure, by name, to a generator;
+`check()` runs the closure 100 times with random arguments. Run it:
+
+```bash
+vendor/bin/phpunit tests/ExcerptTest.php
+```
+
+It fails:
+
+```text
+1) ExcerptTest::testExcerptFitsTheLimit
+Property falsified after 14 successful run(s); seed=13
+  Original: text="na19bd:=?jRkUXdFbo", limit=2
+  Shrunk:   text="aa", limit=1 (7 shrink step(s), 20 trial(s))
+  Changed:  text="na19bd:=?jRkUXdFbo" -> "aa", limit=2 -> 1
+  Failure:  Failed asserting that 3 is equal to 1 or is less than 1.
+  Path:     text:1/limit:0/text:1/text:1/text:1/text:3/text:3
+```
+
+| Line | Meaning |
+|---|---|
+| `seed` | What the random arguments were drawn from. Drawn anew on every run, so yours differs |
+| `Original` | The input that failed first |
+| `Shrunk` | The smallest input found that still fails the same way. Read this one: with a limit of 1, `...` alone is too long |
+| `Failure` | The assertion that failed on the shrunk input |
+| `Path` | The shrink steps, for [replaying the descent](#the-fluent-chain) without searching again. Rarely needed |
+
+Get the same failure again by passing the seed from the message:
+
+```bash
+PROPERTY_SEED=13 vendor/bin/phpunit tests/ExcerptTest.php
+```
+
+Then fix the function, and the same command passes:
+
+```php
+function excerpt(string $text, int $limit): string
+{
+    if (strlen($text) <= $limit) {
+        return $text;
+    }
+
+    return $limit <= 3 ? substr($text, 0, $limit) : substr($text, 0, $limit - 3) . '...';
+}
+```
+
+Random arguments may not hit that input next time. To check it on every run,
+pin it before `check()`: `->examples([['aa', 1]])`. A
+[corpus](#environment-overrides) (`PROPERTY_DB`) replays a failure without editing
+the test, until the failure is fixed.
+
+Next: the [generators](#generators), the [settings](#the-fluent-chain), and
+[what changes when you come from Eris](docs/migrating-from-eris.md).
+
+## Usage
+
 The closure's **parameter names select the generators**, exactly like a
-`#[Property]` method signature does under the Testo adapter. On failure the
-test fails with the engine's message:
-
-```
-Property falsified after 12 successful run(s); seed=7382910
-  Original: values=[20, 82, 44, 43, 29, 47, 29, 0, … +4 more]
-  Shrunk:   values=[0, 0, 0, 0, 0, 0] (7 shrink step(s), 29 trial(s))
-  Changed:  values=[20, 82, 44, …] -> [0, 0, 0, 0, 0, 0]
-```
-
-Reproduce the exact run by pinning the reported seed: `->seed(7382910)`.
+`#[Property]` method signature does under the Testo adapter: the order of the
+`forAll()` map does not matter, a name that matches no parameter is an error.
 
 ### The fluent chain
 
