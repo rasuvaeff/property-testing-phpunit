@@ -31,7 +31,7 @@ shrink до минимального контрпримера, который р
 
 - PHP 8.3 – 8.6
 - [`phpunit/phpunit`](https://packagist.org/packages/phpunit/phpunit) `^11.5.50 || ^12.5.8 || ^13.0`
-- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.9`
+- [`rasuvaeff/property-testing-core`](https://packagist.org/packages/rasuvaeff/property-testing-core) `^1.10`
 
 PHPUnit 13 требует PHP 8.4.1 или новее. На PHP 8.3 Composer выбирает
 совместимый релиз PHPUnit 11 или 12.
@@ -42,52 +42,104 @@ PHPUnit 13 требует PHP 8.4.1 или новее. На PHP 8.3 Composer в�
 composer require --dev rasuvaeff/property-testing-phpunit
 ```
 
-Никакой конфигурации не нужно: подмешайте трейт в `TestCase` и вызывайте
-`forAll()` из тестового метода.
+Никакой конфигурации не нужно, даже `phpunit.xml`.
 
-## Использование
+## Первое свойство
 
-Сопоставьте каждому параметру тела property генератор, настройте прогон
-fluent-цепочкой и передайте property в `check()`. Движок генерирует случайные
-аргументы, выполняет замыкание нужное число раз и при первом падении
-shrink-ает контрпример до минимального:
+`excerpt()` обрезает текст до предела и отмечает обрыв многоточием `...`. Тест с
+обычным предложением и пределом 20 проходит. Запишите не пример, а правило:
+результат укладывается в предел при любом тексте и любом пределе. Сохраните это
+как `tests/ExcerptTest.php`:
 
 ```php
+<?php
+
+declare(strict_types=1);
+
 use PHPUnit\Framework\TestCase;
 use Rasuvaeff\PropertyTesting\Gen;
 use Rasuvaeff\PropertyTesting\PhpUnit\PropertyTesting;
 
-final class SortPropertyTest extends TestCase
+function excerpt(string $text, int $limit): string
+{
+    return strlen($text) <= $limit ? $text : substr($text, 0, $limit - 3) . '...';
+}
+
+final class ExcerptTest extends TestCase
 {
     use PropertyTesting;
 
-    public function testSortIsIdempotent(): void
+    public function testExcerptFitsTheLimit(): void
     {
-        $this->forAll(['values' => Gen::arrayOf(Gen::int())])
-            ->runs(300)
-            ->check(static function (array $values): void {
-                sort($values);
-                $once = $values;
-                sort($values);
-
-                self::assertSame($once, $values);
-            });
+        $this->forAll([
+            'text' => Gen::stringAscii(),
+            'limit' => Gen::intBetween(1, 80),
+        ])->check(static function (string $text, int $limit): void {
+            self::assertLessThanOrEqual($limit, strlen(excerpt($text, $limit)));
+        });
     }
 }
 ```
 
-**Имена параметров замыкания выбирают генераторы** — ровно как сигнатура
-`#[Property]`-метода в Testo-адаптере. При падении тест падает с сообщением
-движка:
+`forAll()` сопоставляет каждому параметру замыкания по имени генератор,
+`check()` выполняет замыкание 100 раз со случайными аргументами. Запустите:
 
-```
-Property falsified after 12 successful run(s); seed=7382910
-  Original: values=[20, 82, 44, 43, 29, 47, 29, 0, … +4 more]
-  Shrunk:   values=[0, 0, 0, 0, 0, 0] (7 shrink step(s), 29 trial(s))
-  Changed:  values=[20, 82, 44, …] -> [0, 0, 0, 0, 0, 0]
+```bash
+vendor/bin/phpunit tests/ExcerptTest.php
 ```
 
-Воспроизвести точный прогон: запиньте seed из вывода — `->seed(7382910)`.
+Тест падает:
+
+```text
+1) ExcerptTest::testExcerptFitsTheLimit
+Property falsified after 14 successful run(s); seed=13
+  Original: text="na19bd:=?jRkUXdFbo", limit=2
+  Shrunk:   text="aa", limit=1 (7 shrink step(s), 20 trial(s))
+  Changed:  text="na19bd:=?jRkUXdFbo" -> "aa", limit=2 -> 1
+  Failure:  Failed asserting that 3 is equal to 1 or is less than 1.
+  Path:     text:1/limit:0/text:1/text:1/text:1/text:3/text:3
+```
+
+| Строка | Что значит |
+|---|---|
+| `seed` | Из чего получены случайные аргументы. На каждом запуске новый, поэтому у вас он другой |
+| `Original` | Вход, который упал первым |
+| `Shrunk` | Самый маленький из найденных входов, который падает так же. Читать нужно его: при пределе 1 само `...` уже длиннее |
+| `Failure` | Проверка, которая не прошла на уменьшенном входе |
+| `Path` | Шаги уменьшения, чтобы [повторить их](#fluent-цепочка) без нового поиска. Нужны редко |
+
+Чтобы получить то же падение снова, передайте seed из сообщения:
+
+```bash
+PROPERTY_SEED=13 vendor/bin/phpunit tests/ExcerptTest.php
+```
+
+Теперь исправьте функцию, и та же команда пройдёт:
+
+```php
+function excerpt(string $text, int $limit): string
+{
+    if (strlen($text) <= $limit) {
+        return $text;
+    }
+
+    return $limit <= 3 ? substr($text, 0, $limit) : substr($text, 0, $limit - 3) . '...';
+}
+```
+
+В следующий раз случайные аргументы могут не попасть в этот вход. Чтобы он
+проверялся всегда, закрепите его перед `check()`: `->examples([['aa', 1]])`.
+[Корпус](#переменные-окружения) (`PROPERTY_DB`) повторяет падение без правки
+теста, пока оно не исправлено.
+
+Дальше: [генераторы](#генераторы), [настройки](#fluent-цепочка) и
+[что меняется при переходе с Eris](docs/migrating-from-eris.md) (на английском).
+
+## Использование
+
+Генераторы выбираются по **именам параметров замыкания** — ровно как сигнатура
+метода с `#[Property]` в адаптере Testo: порядок в карте `forAll()` не важен, а
+имя, которого нет среди параметров, — ошибка.
 
 ### Fluent-цепочка
 

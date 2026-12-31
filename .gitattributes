@@ -6,6 +6,7 @@
 /AGENTS.md export-ignore
 /CLAUDE.md export-ignore
 /Makefile export-ignore
+/docs export-ignore
 /examples export-ignore
 /infection.json5 export-ignore
 /psalm.xml export-ignore

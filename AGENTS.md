@@ -234,6 +234,10 @@ replay (`PropertyDefinition::$replayRegressions = false`), the **env**
 - `examples/` is part of the public contract: `examples/SortPropertyTest.php`
   is a real PHPUnit test case (`vendor/bin/phpunit examples/SortPropertyTest.php`).
   Keep it green and update `examples/README.md` when usage changes.
+- `tests/DocumentationTest.php` runs the README's first property (both languages)
+  and the example of `docs/migrating-from-eris.md` in a child PHPUnit process.
+  The README output is compared literally for the seed it names: when the engine
+  changes a message or a sequence, paste the new output into both READMEs.
 - **CI steps live in [`rasuvaeff/ci`](https://github.com/rasuvaeff/ci).** The
   workflows here keep the jobs, their names and the PHP matrix, and call
   `rasuvaeff/ci/<action>@v1`. Fix a step there, not here. Job names are
